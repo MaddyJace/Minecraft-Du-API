@@ -1,0 +1,20 @@
+buildscript {
+    repositories {
+        maven { url = "https://files.minecraftforge.net/maven" }
+    }
+    dependencies {
+        classpath 'net.minecraftforge.gradle:ForgeGradle:3.+'
+    }
+}
+apply plugin: 'net.minecraftforge.gradle'
+
+dependencies {
+    implementation fileTree(dir: './libs', includes: ['*.jar'])
+    minecraft 'net.minecraftforge:forge:1.12.2-14.23.5.2860'
+    implementation project(':module:bukkitutils')
+
+}
+
+minecraft {
+    mappings channel: 'snapshot', version: '20171003-1.12'
+}

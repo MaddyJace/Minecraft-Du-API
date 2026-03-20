@@ -1,0 +1,4 @@
+rootProject.name = 'PluginTemplates'
+include 'module:config'
+include 'module:bukkitutils'
+include 'module:plugin'

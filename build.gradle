@@ -1,0 +1,52 @@
+plugins {
+    id 'java'
+}
+
+dependencies {
+    implementation project(":module:bukkitutils")
+}
+
+sourceCompatibility = targetCompatibility = '1.8'
+compileJava {
+    sourceCompatibility = targetCompatibility = '1.8'
+}
+
+allprojects {
+    apply plugin: 'java'
+
+    group = 'net.luckyblockpixelmon.maddyjace'
+    version = '1.2'
+    archivesBaseName = "LuckyBlockPixelmon"
+
+    sourceCompatibility = targetCompatibility = '1.8'
+    compileJava {
+        sourceCompatibility = targetCompatibility = '1.8'
+    }
+
+    repositories {
+        mavenCentral()
+        maven { url = "https://files.minecraftforge.net/maven" }
+    }
+
+    tasks.withType(JavaCompile) {
+        options.encoding = "UTF-8"
+    }
+}
+
+task allJar(type: Jar, dependsOn: subprojects.tasks["build"]) {
+    subprojects.each { subproject ->
+        from subproject.configurations.archives.allArtifacts.files.collect {
+            zipTree(it)
+        }
+    }
+}
+
+tasks.jar.enabled = false
+
+artifacts {
+    archives allJar
+}
+
+test {
+    useJUnitPlatform()
+}

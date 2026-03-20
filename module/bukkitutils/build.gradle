@@ -1,0 +1,19 @@
+dependencies {
+    implementation fileTree(dir: './libs', includes: ['*.jar'])
+    implementation 'com.zaxxer:HikariCP:4.0.3'
+    implementation 'org.slf4j:slf4j-simple:1.7.30'
+}
+
+jar {
+    from {
+        def remoteDeps = configurations.runtimeClasspath.findAll {
+            it.name.contains("HikariCP") || it.name.contains("slf4j")
+        }
+        def localJars = [
+                // file('libs/MiniExpr-1.0.jar')
+        ]
+        (remoteDeps + localJars).collect {
+            it.isDirectory() ? it : zipTree(it)
+        }
+    }
+}

@@ -1,0 +1,74 @@
+package mj;
+
+import com.mc.du.api.userdatadrive.framework.AutoSaveConfig;
+import com.mc.du.api.userdatadrive.framework.UserDataManager;
+import com.mc.du.api.userdatadrive.framework.event.bukkit.PlayerPreLoginEvent;
+import com.mc.du.api.userdatadrive.framework.event.bukkit.PlayerQuitEvent;
+import com.mc.du.api.userdatadrive.mysql.datacodec.JsonCodec;
+import com.mc.du.api.userdatadrive.mysql.MySqlConnect;
+import com.mc.du.api.userdatadrive.mysql.MySqlDataSource;
+import com.google.gson.JsonObject;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.sql.SQLException;
+import java.util.UUID;
+
+public class Main extends JavaPlugin implements Listener {
+
+    private UserDataManager<JsonObject> userDataManager;
+    private PlayerPreLoginEvent preLoginEvent;
+    private PlayerQuitEvent quitEvent;
+
+    @Override
+    public void onEnable() {
+        String address = "127.0.0.1";
+        int port = 3306;
+        String user = "root";
+        String pass = "2004";
+        String db = "hsp_db02";
+        String table = "players_v5";
+        String params = "useUnicode=true&characterEncoding=UTF-8&serverTimezone=GMT%2B8&useSSL=false&allowPublicKeyRetrieval=true";
+        System.out.println("正在尝试连接(" + address + ":" + port + ")MyQSL数据库....");
+        try {
+            MySqlDataSource dataSource = new MySqlDataSource(new MySqlConnect(address, port, user, pass, db, table, params, false));
+            userDataManager = new UserDataManager<>(dataSource, new JsonCodec(), new AutoSaveConfig());
+            preLoginEvent = new PlayerPreLoginEvent(userDataManager);
+            quitEvent = new PlayerQuitEvent(userDataManager);
+            this.getServer().getPluginManager().registerEvents(preLoginEvent, this);
+            this.getServer().getPluginManager().registerEvents(quitEvent, this);
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+
+        this.getServer().getPluginManager().registerEvents(this, this);
+    }
+    @Override
+    public void onDisable() {
+        preLoginEvent.close();
+        quitEvent.close();
+        userDataManager.close();
+    }
+
+    @EventHandler
+    private void joinEvent(PlayerJoinEvent event) {
+        UUID uuid = event.getPlayer().getUniqueId();
+        userDataManager.getCache(uuid).thenAccept(json -> {
+            json.addProperty("测试数据", 114514);
+        });
+        userDataManager.getCache(uuid).thenAccept(json -> {
+            if (json.get("测试数据").getAsLong() == 114514) {
+                json.addProperty("测试数据", 114514000);
+            }
+        });
+        userDataManager.getCache(uuid).thenAccept(json -> {
+            json.addProperty("测试数据1", 114514);
+            json.addProperty("测试数据2", 114514);
+            json.addProperty("测试数据3", 114514);
+            json.addProperty("测试数据4", 114514);
+        });
+    }
+
+}
