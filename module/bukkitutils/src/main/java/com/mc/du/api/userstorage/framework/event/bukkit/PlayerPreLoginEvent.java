@@ -1,6 +1,6 @@
-package com.mc.du.api.userdatadrive.framework.event.bukkit;
+package com.mc.du.api.userstorage.framework.event.bukkit;
 
-import com.mc.du.api.userdatadrive.framework.UserDataManager;
+import com.mc.du.api.userstorage.framework.UserDataManager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -9,7 +9,7 @@ import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 
 import java.util.UUID;
 
-public final class PlayerPreLoginEvent implements Listener, AutoCloseable, com.mc.du.api.userdatadrive.framework.event.PlayerPreLoginEvent {
+public final class PlayerPreLoginEvent implements Listener, AutoCloseable, com.mc.du.api.userstorage.framework.event.PlayerPreLoginEvent {
 
     private final UserDataManager<?> userDataManager;
 

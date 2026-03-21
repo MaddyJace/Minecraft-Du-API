@@ -1,9 +1,9 @@
-package com.mc.du.api.userdatadrive.mysql;
+package com.mc.du.api.userstorage.mysql;
 
 import java.sql.Connection;
 import java.sql.SQLException;
 
-public interface MySqlConnectDrive {
+public interface MySqlConnect {
 
     /** 数据库名称 */
     String getDatabaseName();

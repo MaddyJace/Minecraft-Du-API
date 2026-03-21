@@ -1,4 +1,4 @@
-package com.mc.du.api.userdatadrive.framework;
+package com.mc.du.api.userstorage.framework;
 
 public final class AutoSaveConfig {
 

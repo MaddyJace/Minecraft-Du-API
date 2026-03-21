@@ -1,10 +1,10 @@
-package com.mc.du.api.userdatadrive.framework;
+package com.mc.du.api.userstorage.framework;
 
-import com.mc.du.api.userdatadrive.framework.event.PlayerEvent;
-import com.mc.du.api.userdatadrive.framework.event.PlayerLeaveEvent;
-import com.mc.du.api.userdatadrive.framework.event.PlayerPreLoginEvent;
+import com.mc.du.api.userstorage.framework.event.PlayerEvent;
+import com.mc.du.api.userstorage.framework.event.PlayerLeaveEvent;
+import com.mc.du.api.userstorage.framework.event.PlayerPreLoginEvent;
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
-import com.mc.du.api.userdatadrive.mysql.MySqlDataSource;
+import com.mc.du.api.userstorage.example.mysql.MySqlRawDataSource;
 
 import java.util.Map;
 import java.util.Optional;
@@ -19,19 +19,18 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
  * @see PlayerEvent
  * @see PlayerPreLoginEvent
  * @see PlayerLeaveEvent
- * @see DataCodec
  * @see DataSource
- * @see MySqlDataSource
+ * @see MySqlRawDataSource
  *
  */
 public final class UserDataManager<T> implements AutoCloseable {
 
     /** {@code 数据来源} */
-    private final DataSource dataSource;
+    private final DataSource<T> dataSource;
+    /** {@code 解码工具} */
+    // public final DataCodec<T, O> dataCodec;
     /** {@code 数据缓存} */
     private final Map<UUID, CompletableFuture<T>> userCache = new ConcurrentHashMap<>();
-    /** {@code 解码工具} */
-    public final DataCodec<T> dataCodec;
     /** {@code 自动保存} */
     private AutoSave autoSave;
     boolean autoSaveWaitOnClose;
@@ -44,12 +43,9 @@ public final class UserDataManager<T> implements AutoCloseable {
     /**
      * 默认构造器参数(用于简单场景)
      */
-    public UserDataManager(DataSource dataSource,
-                           DataCodec<T> dataCodec,
-                           AutoSaveConfig config
+    public UserDataManager(DataSource<T> dataSource, AutoSaveConfig config
     ) {
         this.dataSource = dataSource;
-        this.dataCodec = dataCodec;
         this.ioExecutor = new ThreadPoolExecutor(
                 1,
                 4,
@@ -68,15 +64,13 @@ public final class UserDataManager<T> implements AutoCloseable {
     /**
      * 自定义参数构造器
      */
-    public UserDataManager(DataSource dataSource,
-                           DataCodec<T> dataCodec,
+    public UserDataManager(DataSource<T> dataSource,
                            ThreadPoolExecutor ioExecutor,
                            AutoSaveConfig config,
                            boolean waitOnClose,
                            long terminationTimeoutSeconds
     ) {
         this.dataSource = dataSource;
-        this.dataCodec = dataCodec;
         this.ioExecutor = ioExecutor;
         this.waitOnClose = waitOnClose;
         this.terminationTimeoutSeconds = terminationTimeoutSeconds;
@@ -87,7 +81,7 @@ public final class UserDataManager<T> implements AutoCloseable {
 
     /** 关闭所有资源连接 */
     @Override
-    public void close() {
+    public void close() throws Exception {
         if (autoSave != null) autoSave.close();
         saveAllCache(true);
         if (waitOnClose) {
@@ -157,19 +151,15 @@ public final class UserDataManager<T> implements AutoCloseable {
         return userCache.computeIfAbsent(uuid, k -> CompletableFuture.supplyAsync(() -> {
             try {
                 // 2. 无缓存，尝试从数据库获取
-                Optional<String> data = dataSource.loadRawData(uuid);
+                Optional<T> data = dataSource.loadRawData(uuid);
                 if (data.isPresent()) {
-                    return dataCodec.deserialize(data.get().getBytes());
+                    return data.get(); //dataCodec.deserialize();
                 } else {
                     // 3. 数据库没有数据，返回一个空对象
-                    return dataCodec.createEmpty();
+                    return dataSource.createEmpty();
                 }
             } catch (Exception e) {
-                throw new RuntimeException(
-                        "Failed to load data for " + uuid + ". " +
-                        "Due to a lack of error handling by the developer, " +
-                        "the exact cause of the failure cannot be pinpointed.",
-                        e);
+                throw new RuntimeException(e.getMessage(), e);
             }
         }, ioExecutor));
     }
@@ -187,11 +177,12 @@ public final class UserDataManager<T> implements AutoCloseable {
         } else {
             return CompletableFuture.supplyAsync(() -> {
                 try {
-                    Optional<String> data = dataSource.loadRawData(uuid);
+                    Optional<T> data = dataSource.loadRawData(uuid);
                     if (data.isPresent()) {
-                        return dataCodec.deserialize(data.get().getBytes());
+                        return data.get();
+                        // return dataCodec.deserialize(data.get().getBytes());
                     }
-                    return dataCodec.createEmpty();
+                    return dataSource.createEmpty();
                 } catch (Exception e) {
                     throw new RuntimeException(
                             "Failed to load data for " + uuid + ". " +
@@ -214,11 +205,10 @@ public final class UserDataManager<T> implements AutoCloseable {
             if (data == null) return CompletableFuture.completedFuture(null);
 
             // 快照
-            String dataString;
+            T copyData;
             lock.readLock().lock();
             try {
-                T copy = dataCodec.deepCopy(data);
-                dataString = new String(dataCodec.serialize(copy));
+                copyData = dataSource.deepCopy(data);
             } finally {
                 lock.readLock().unlock();
             }
@@ -232,14 +222,14 @@ public final class UserDataManager<T> implements AutoCloseable {
             if (sync) { // 同步保存
                 lock.readLock().lock();
                 try {
-                    dataSource.saveRawData(uuid, dataString);
+                    dataSource.saveRawData(uuid, copyData);
                 } catch (Exception e) {
                     throw new RuntimeException(exceptionMessage, e);
                 }
                 return CompletableFuture.completedFuture(null);
             } else return CompletableFuture.runAsync(() -> { // 异步保存
                 try {
-                    dataSource.saveRawData(uuid, dataString);
+                    dataSource.saveRawData(uuid, copyData);
                 } catch (Exception e) {
                     throw new RuntimeException(exceptionMessage, e);
                 }

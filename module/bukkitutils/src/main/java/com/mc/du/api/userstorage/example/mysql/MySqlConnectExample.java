@@ -1,6 +1,7 @@
-package com.mc.du.api.userdatadrive.mysql;
+package com.mc.du.api.userstorage.example.mysql;
 
-import com.mc.du.api.userdatadrive.framework.UserDataManager;
+import com.mc.du.api.userstorage.framework.UserDataManager;
+import com.mc.du.api.userstorage.mysql.MySqlConnect;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 
@@ -10,7 +11,7 @@ import java.util.function.Consumer;
 /**
  * 此类仅负责维护 {@code MySQL} 连接池。如需现成的玩家 JSON 缓存管理，请参阅 {@link UserDataManager}。
  */
-public final class MySqlConnect implements AutoCloseable, MySqlConnectDrive {
+public final class MySqlConnectExample implements AutoCloseable, MySqlConnect {
 
     private final String address;
     private final int port;
@@ -53,8 +54,8 @@ public final class MySqlConnect implements AutoCloseable, MySqlConnectDrive {
      * @param createDatabase 是否创建数据库(需要权限)
      */
     @SuppressWarnings("all")
-    public MySqlConnect(String address, int port, String userName, String password,
-                        String database, String tableName, String parameter, boolean createDatabase) throws SQLException {
+    public MySqlConnectExample(String address, int port, String userName, String password,
+                               String database, String tableName, String parameter, boolean createDatabase) throws SQLException {
         this.address = address;
         this.port = port;
         this.userName = userName;
@@ -115,8 +116,8 @@ public final class MySqlConnect implements AutoCloseable, MySqlConnectDrive {
      * @param createDatabase 是否创建数据库(需要权限)
      */
     @SuppressWarnings("all")
-    public MySqlConnect(String address, int port, String userName, String password, String database, String tableName,
-                        String parameter, boolean createDatabase, Consumer<HikariConfig> configConsumer) throws SQLException {
+    public MySqlConnectExample(String address, int port, String userName, String password, String database, String tableName,
+                               String parameter, boolean createDatabase, Consumer<HikariConfig> configConsumer) throws SQLException {
         this.address = address;
         this.port = port;
         this.userName = userName;
@@ -166,8 +167,8 @@ public final class MySqlConnect implements AutoCloseable, MySqlConnectDrive {
      * @param configConsumer    配置HikariCP线程池
      */
     @SuppressWarnings("all")
-    public MySqlConnect(String address, int port, String userName, String password, String database, String tableName,
-                        String parameter, String createDatabaseSql, String createTableSql, Consumer<HikariConfig> configConsumer) throws SQLException {
+    public MySqlConnectExample(String address, int port, String userName, String password, String database, String tableName,
+                               String parameter, String createDatabaseSql, String createTableSql, Consumer<HikariConfig> configConsumer) throws SQLException {
         this.address = address;
         this.port = port;
         this.userName = userName;

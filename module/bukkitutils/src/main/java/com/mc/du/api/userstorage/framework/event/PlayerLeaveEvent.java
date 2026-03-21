@@ -1,4 +1,4 @@
-package com.mc.du.api.userdatadrive.framework.event;
+package com.mc.du.api.userstorage.framework.event;
 
 import java.util.UUID;
 

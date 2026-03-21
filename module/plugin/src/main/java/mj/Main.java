@@ -1,12 +1,10 @@
 package mj;
 
-import com.mc.du.api.userdatadrive.framework.AutoSaveConfig;
-import com.mc.du.api.userdatadrive.framework.UserDataManager;
-import com.mc.du.api.userdatadrive.framework.event.bukkit.PlayerPreLoginEvent;
-import com.mc.du.api.userdatadrive.framework.event.bukkit.PlayerQuitEvent;
-import com.mc.du.api.userdatadrive.mysql.datacodec.JsonCodec;
-import com.mc.du.api.userdatadrive.mysql.MySqlConnect;
-import com.mc.du.api.userdatadrive.mysql.MySqlDataSource;
+import com.mc.du.api.userstorage.framework.UserDataManager;
+import com.mc.du.api.userstorage.framework.event.bukkit.PlayerPreLoginEvent;
+import com.mc.du.api.userstorage.framework.event.bukkit.PlayerQuitEvent;
+import com.mc.du.api.userstorage.example.mysql.typeconversion.MySqlJsonCodec;
+import com.mc.du.api.userstorage.example.mysql.MySqlConnectExample;
 import com.google.gson.JsonObject;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -18,7 +16,7 @@ import java.util.UUID;
 
 public class Main extends JavaPlugin implements Listener {
 
-    private UserDataManager<JsonObject> userDataManager;
+    private UserDataManager<JsonObject, String> userDataManager;
     private PlayerPreLoginEvent preLoginEvent;
     private PlayerQuitEvent quitEvent;
 
@@ -33,8 +31,11 @@ public class Main extends JavaPlugin implements Listener {
         String params = "useUnicode=true&characterEncoding=UTF-8&serverTimezone=GMT%2B8&useSSL=false&allowPublicKeyRetrieval=true";
         System.out.println("正在尝试连接(" + address + ":" + port + ")MyQSL数据库....");
         try {
-            MySqlDataSource dataSource = new MySqlDataSource(new MySqlConnect(address, port, user, pass, db, table, params, false));
-            userDataManager = new UserDataManager<>(dataSource, new JsonCodec(), new AutoSaveConfig());
+
+            MySqlJsonCodec mySqlJsonCodec = new MySqlJsonCodec(new MySqlConnectExample(address, port, user, pass, db, table, params, false));
+
+            // MySqlDataSource dataSource = new MySqlDataSource();
+            // userDataManager = new UserDataManager<>(new JsonCodec(dataSource), new AutoSaveConfig());
             preLoginEvent = new PlayerPreLoginEvent(userDataManager);
             quitEvent = new PlayerQuitEvent(userDataManager);
             this.getServer().getPluginManager().registerEvents(preLoginEvent, this);
