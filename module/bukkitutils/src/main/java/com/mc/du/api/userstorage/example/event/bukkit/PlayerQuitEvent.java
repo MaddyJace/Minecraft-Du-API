@@ -1,4 +1,4 @@
-package com.mc.du.api.userstorage.framework.event.bukkit;
+package com.mc.du.api.userstorage.example.event.bukkit;
 
 import com.mc.du.api.userstorage.framework.event.PlayerLeaveEvent;
 import com.mc.du.api.userstorage.framework.UserDataManager;

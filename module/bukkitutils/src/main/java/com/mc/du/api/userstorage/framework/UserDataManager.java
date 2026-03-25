@@ -27,8 +27,6 @@ public final class UserDataManager<T> implements AutoCloseable {
 
     /** {@code 数据来源} */
     private final DataSource<T> dataSource;
-    /** {@code 解码工具} */
-    // public final DataCodec<T, O> dataCodec;
     /** {@code 数据缓存} */
     private final Map<UUID, CompletableFuture<T>> userCache = new ConcurrentHashMap<>();
     /** {@code 自动保存} */
@@ -129,6 +127,7 @@ public final class UserDataManager<T> implements AutoCloseable {
      * <blockquote><pre>
      *     JsonObject json = defaultUserStorage.getOrLoad(uuid).getNow(null);
      * </pre></blockquote><p>
+     * <p>3. 用户数据可能无法获取，调用者应当捕获{@code .exceptionally}来处理异常行为。
      * <p>异步使用示例:
      * <p> 可能存在数据竞争，使用{@link CompletableFuture#thenApply}或
      * {@link UserDataManager#getCache(UUID uuid)}解决该问题！
@@ -152,22 +151,27 @@ public final class UserDataManager<T> implements AutoCloseable {
             try {
                 // 2. 无缓存，尝试从数据库获取
                 Optional<T> data = dataSource.loadRawData(uuid);
-                if (data.isPresent()) {
-                    return data.get(); //dataCodec.deserialize();
-                } else {
-                    // 3. 数据库没有数据，返回一个空对象
-                    return dataSource.createEmpty();
-                }
+                // 3. 数据库没有数据，返回一个空对象
+                return data.orElseGet(dataSource::createEmpty);
             } catch (Exception e) {
                 throw new RuntimeException(e.getMessage(), e);
             }
         }, ioExecutor));
     }
 
+    /**
+     * 获取用户缓存数据(<strong>线程安全</strong>)
+     *
+     * @return {@link CompletableFuture}
+     * <br>注意：若数据获取失败将打印异常信息，结果可能为 {@code null}，调用者<strong>必须</strong>对返回的结果对象进行非空判断。
+     */
     public CompletableFuture<T> getCache(UUID uuid) {
         return getCacheOrLoad(uuid).thenApply(json -> {
             return json; // 返回修改后的对象供下一步使用
-        }).exceptionally(ex -> null);
+        }).exceptionally(ex -> {
+            ex.printStackTrace();
+            return null;
+        });
     }
 
     /** 获取玩家的离线数据 */
@@ -178,11 +182,7 @@ public final class UserDataManager<T> implements AutoCloseable {
             return CompletableFuture.supplyAsync(() -> {
                 try {
                     Optional<T> data = dataSource.loadRawData(uuid);
-                    if (data.isPresent()) {
-                        return data.get();
-                        // return dataCodec.deserialize(data.get().getBytes());
-                    }
-                    return dataSource.createEmpty();
+                    return data.orElseGet(dataSource::createEmpty);
                 } catch (Exception e) {
                     throw new RuntimeException(
                             "Failed to load data for " + uuid + ". " +
@@ -192,6 +192,31 @@ public final class UserDataManager<T> implements AutoCloseable {
                 }
             }, ioExecutor);
         }
+    }
+
+    /**
+     * 重新加载玩家缓存
+     * <p>确保先将当前缓存的数据安全地保存到数据库后，再清理并重新从数据库加载新数据。
+     *
+     * @param uuid 玩家的 UUID
+     * @return 返回一个 CompletableFuture<T>，调用者可以借此等待重新加载完成，或捕获异常。
+     */
+    public CompletableFuture<T> reloadCache(UUID uuid) {
+        // 1. 调用 saveCache 并传入 false 进行异步保存。
+        // 使用 thenCompose 意味着：当保存操作（saveCache 返回的 Future）完成时，再执行大括号里的逻辑。
+        return saveCache(uuid, false).thenCompose(voidResult -> {
+
+            // 2. 此时异步保存已经确信成功完成，安全地移除旧缓存
+            getUserCache().remove(uuid);
+
+            // 3. 触发重新加载，它会从 DataSource 获取最新数据。
+            // thenCompose 要求返回一个新的 CompletableFuture，刚好 getCacheOrLoad 符合要求。
+            return getCacheOrLoad(uuid);
+
+        }).exceptionally(ex -> {
+            // 4. 异常处理：如果保存或重新加载的任何一个环节发生异常，会在这里被捕获
+            throw new RuntimeException("Reloading cache for " + uuid + " failed.", ex);
+        });
     }
 
     /**
@@ -249,18 +274,4 @@ public final class UserDataManager<T> implements AutoCloseable {
         }
     }
 
-    /**
-     * 如果需要根据Minecraft平台玩家注册连接时(如果有)监听器逻辑并调用该方法！
-     * <p>该方法需要异步运行！
-     */
-    public void onPlayerPreLogin(UUID uuid) {
-        getCacheOrLoad(uuid).join();
-    }
-
-    /**
-     * 如果需要根据Minecraft平台注册玩家退出时(如果有)监听器逻辑并调用该方法！
-     */
-    public void onPlayerLeave(UUID uuid) {
-        saveCache(uuid,false);
-    }
 }

@@ -12,14 +12,14 @@ import java.sql.SQLException;
 import java.util.Optional;
 import java.util.UUID;
 
-public final class MySqlBukkitYamlCodec implements DataSource<YamlConfiguration> {
+public final class BukkitYamlMySqlCodec implements DataSource<YamlConfiguration> {
 
     private final MySqlRawDataSource mysql;
 
     /**
      * 编码器: 从{@link MySqlRawDataSource MySQL}获取的{@link String}数据，
-     * 支持{@link MySqlBukkitYamlCodec#loadRawData(UUID) 反序列}和
-     * {@link MySqlBukkitYamlCodec#saveRawData(UUID, YamlConfiguration) 序列化}为{@link YamlConfiguration}对象。
+     * 支持{@link BukkitYamlMySqlCodec#loadRawData(UUID) 反序列}和
+     * {@link BukkitYamlMySqlCodec#saveRawData(UUID, YamlConfiguration) 序列化}为{@link YamlConfiguration}对象。
      *
      * @see UserDataManager
      * @see MySqlConnectExample
@@ -28,7 +28,7 @@ public final class MySqlBukkitYamlCodec implements DataSource<YamlConfiguration>
      *
      * @param mySqlDataSource 需要实现{@link MySqlConnectExample}的MySQL实例对象
      */
-    public MySqlBukkitYamlCodec(MySqlRawDataSource mySqlDataSource) {
+    public BukkitYamlMySqlCodec(MySqlRawDataSource mySqlDataSource) {
         this.mysql = mySqlDataSource;
     }
 
@@ -55,7 +55,7 @@ public final class MySqlBukkitYamlCodec implements DataSource<YamlConfiguration>
     }
 
     @Override
-    public void deleteData(UUID uuid) throws Exception {
+    public void deleteData(UUID uuid, YamlConfiguration rawData) throws Exception {
         try {
             mysql.deleteSqlData(uuid);
         } catch (SQLException e) {
