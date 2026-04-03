@@ -1,6 +1,6 @@
 package com.mc.du.api.userstorage.example.mysql;
 
-import com.mc.du.api.userstorage.framework.UserDataManager;
+import com.mc.du.api.userstorage.framework.DataManager;
 import com.mc.du.api.userstorage.mysql.MySqlConnect;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
@@ -9,7 +9,7 @@ import java.sql.*;
 import java.util.function.Consumer;
 
 /**
- * 此类仅负责维护 {@code MySQL} 连接池。如需现成的玩家 JSON 缓存管理，请参阅 {@link UserDataManager}。
+ * 此类仅负责维护 {@code MySQL} 连接池。如需现成的玩家 JSON 缓存管理，请参阅 {@link DataManager}。
  */
 public final class MySqlConnectExample implements AutoCloseable, MySqlConnect {
 
@@ -308,7 +308,7 @@ public final class MySqlConnectExample implements AutoCloseable, MySqlConnect {
         String sql = String.format(
                 "CREATE TABLE IF NOT EXISTS %s (" +
                         "  uuid VARCHAR(36) NOT NULL," +
-                        "  data LONGTEXT," +
+                        "  data LONGBLOB," +
                         "  PRIMARY KEY (uuid)" +
                         ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;", tableName);
         try (Connection conn = dataSource.getConnection();

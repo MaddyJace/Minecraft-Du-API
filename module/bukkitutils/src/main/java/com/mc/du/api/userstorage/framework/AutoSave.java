@@ -1,6 +1,5 @@
 package com.mc.du.api.userstorage.framework;
 
-import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.concurrent.Executors;
@@ -10,67 +9,92 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class AutoSave implements AutoCloseable {
+    private final DataManager<?, ?> dataManager;
+
+    private final String threadName;
+    private boolean safelyCloseThread;
+    private long closeWaitingTime;
+    private final ScheduledExecutorService ioExecutor;
     private static final AtomicInteger THREAD_ID = new AtomicInteger(1);
-    private static final Logger LOGGER = LoggerFactory.getLogger(AutoSave.class);
 
-    private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(r -> {
-        String name = String.format("UserData-AutoSave-%s",THREAD_ID.getAndIncrement());
-        Thread thread = new Thread(r, name);
-        thread.setDaemon(true); // 守护线程
-        return thread;
-    });
-
-    private ScheduledFuture<?> scheduledTask;
     private long autoSaveIntervalMillis;
-    private final UserDataManager<?> dus;
+    private ScheduledFuture<?> scheduledTask;
 
-    AutoSave(UserDataManager<?> userDataManager, long saveIntervalMillis) {
-        this.dus = userDataManager;
-        this.setAutoSaveIntervalMillis(saveIntervalMillis);
+    public AutoSave(DataManager<?, ?> dataManager, long autoSaveIntervalMillis, boolean daemon, boolean safelyCloseThread ,long  closeWaitingTime, String threadName) {
+        this.dataManager = dataManager;
+        this.safelyCloseThread = safelyCloseThread;
+        this.closeWaitingTime = closeWaitingTime;
+        this.autoSaveIntervalMillis = autoSaveIntervalMillis;
+        if (threadName == null || threadName.isEmpty()) {
+            threadName = "DataManager-AutoSave-IO";
+        }
+        this.threadName = threadName;
+        this.ioExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
+                    String name = String.format(this.threadName + "-%s", THREAD_ID.getAndIncrement());
+                    Thread thread = new Thread(r, name);
+                    thread.setDaemon(daemon); // 守护线程
+                    return thread;
+        });
     }
 
-    /** 定时保存用户数据 */
-    private synchronized void enableScheduledSave() {
-        if (scheduledTask != null && !scheduledTask.isCancelled()) {
-            scheduledTask.cancel(false);
-        }
-        scheduledTask = executor.scheduleAtFixedRate(() -> dus.saveAllCache(false),
+    /**
+     * 安全关闭线程
+     */
+    public void setSafelyCloseThread(boolean close, long closeWaitingTime) {
+        this.safelyCloseThread = close;
+        this.closeWaitingTime = closeWaitingTime;
+    }
+
+    /** 启用自动保存 */
+    public synchronized void enableScheduledSave() {
+        disableAutoDataSave();
+        scheduledTask = this.ioExecutor.scheduleAtFixedRate(() -> dataManager.saveAllData(false),
                 1000, autoSaveIntervalMillis, TimeUnit.MILLISECONDS
         );
     }
 
+    /** 禁用自动保存 */
+    public synchronized void disableAutoDataSave() {
+        if (scheduledTask != null && scheduledTask.isCancelled()) {
+            scheduledTask.cancel(false);
+        }
+    }
+
+    /** 是否启用自动保存 */
+    public boolean isAutoDataSaveEnabled() {
+        return scheduledTask != null && !scheduledTask.isCancelled();
+    }
+
     /**
-     * 重新设定保存间隔，并自动触发线程任务重启！
+     * 重启并重新设定保存间隔
      */
-    @SuppressWarnings("unused")
-    public void setAutoSaveIntervalMillis(long intervalMillis) {
-        if (intervalMillis < 1000) {
-            LOGGER.warn("The save interval of {} is too low; the set interval should be higher than 1000 " +
-                    "milliseconds (it has been forcibly set to 1000 milliseconds to prevent accidents).", intervalMillis);
+    public void setAutoSaveInterval(long millis) {
+        if (millis < 1000) {
+            LoggerFactory.getLogger(AutoSave.class).warn("The save interval of {} is too low;" +
+                    " the set interval should be higher than 1000 milliseconds " +
+                    "(it has been forcibly set to 1000 milliseconds to prevent accidents).", millis);
             this.autoSaveIntervalMillis = 1000;
         } else {
-            this.autoSaveIntervalMillis = intervalMillis;
+            this.autoSaveIntervalMillis = millis;
         }
         enableScheduledSave();
     }
 
     @Override
     public void close() {
-        if (scheduledTask != null) {
-            scheduledTask.cancel(true);
-        }
-        if (dus.autoSaveWaitOnClose) {
-            executor.shutdownNow();
-        } else {
-            executor.shutdown();
+        if (scheduledTask != null) scheduledTask.cancel(true);
+        if (this.safelyCloseThread) {
+            ioExecutor.shutdown();
             try {
-                if (!executor.awaitTermination(5, TimeUnit.SECONDS)) {
-                    executor.shutdownNow();
+                if (!ioExecutor.awaitTermination(closeWaitingTime, TimeUnit.SECONDS)) {
+                    ioExecutor.shutdownNow();
                 }
             } catch (InterruptedException e) {
-                executor.shutdownNow();
+                ioExecutor.shutdownNow();
                 Thread.currentThread().interrupt();
             }
+        } else {
+            ioExecutor.shutdownNow();
         }
     }
 

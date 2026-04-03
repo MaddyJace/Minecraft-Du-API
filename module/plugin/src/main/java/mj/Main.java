@@ -3,8 +3,8 @@ package mj;
 import com.mc.du.api.userstorage.example.local.BasicResourceInfo;
 import com.mc.du.api.userstorage.example.local.LocalStorage;
 import com.mc.du.api.userstorage.example.local.typeconversion.JsonLocalCodec;
-import com.mc.du.api.userstorage.framework.AutoSaveConfig;
-import com.mc.du.api.userstorage.framework.UserDataManager;
+import com.mc.du.api.userstorage.framework.DataConfig;
+import com.mc.du.api.userstorage.framework.DataManager;
 import com.mc.du.api.userstorage.example.event.bukkit.PlayerPreLoginEvent;
 import com.mc.du.api.userstorage.example.event.bukkit.PlayerQuitEvent;
 import com.google.gson.JsonObject;
@@ -19,7 +19,7 @@ import java.util.UUID;
 
 public class Main extends JavaPlugin implements Listener {
 
-    private UserDataManager<BasicResourceInfo> userDataManager;
+    private DataManager<UUID, BasicResourceInfo> dataManager;
     private PlayerPreLoginEvent preLoginEvent;
     private PlayerQuitEvent quitEvent;
 
@@ -37,12 +37,12 @@ public class Main extends JavaPlugin implements Listener {
 
             // JsonMySqlCodec jsonMySqlCodec = new JsonMySqlCodec(new MySqlConnectExample(address, port, user, pass, db, table, params, false));
             JsonLocalCodec jsonLocalCodec = new JsonLocalCodec(new LocalStorage(Paths.get("E:\\IDEA\\Minecraft Server\\1.12.2\\plugins\\json"), ".json", true), true);
-            userDataManager = new UserDataManager<>(jsonLocalCodec, new AutoSaveConfig());
+            dataManager = new DataManager<>(jsonLocalCodec, new DataConfig());
 
             // MySqlDataSource dataSource = new MySqlDataSource();
             // userDataManager = new UserDataManager<>(new JsonCodec(dataSource), new AutoSaveConfig());
-            preLoginEvent = new PlayerPreLoginEvent(userDataManager);
-            quitEvent = new PlayerQuitEvent(userDataManager);
+            preLoginEvent = new PlayerPreLoginEvent(dataManager);
+            quitEvent = new PlayerQuitEvent(dataManager);
             this.getServer().getPluginManager().registerEvents(preLoginEvent, this);
             this.getServer().getPluginManager().registerEvents(quitEvent, this);
         } catch (IOException e) {
@@ -56,7 +56,7 @@ public class Main extends JavaPlugin implements Listener {
         preLoginEvent.close();
         quitEvent.close();
         try {
-            userDataManager.close();
+            dataManager.close();
         } catch (Exception e) {
             throw new RuntimeException(e.getMessage(), e);
         }
@@ -65,17 +65,17 @@ public class Main extends JavaPlugin implements Listener {
     @EventHandler
     private void joinEvent(PlayerJoinEvent event) {
         UUID uuid = event.getPlayer().getUniqueId();
-        userDataManager.getCache(uuid).thenAccept(obj -> {
+        dataManager.getData(uuid).thenAccept(obj -> {
             JsonObject json = (JsonObject) obj.getResource();
             json.addProperty("测试数据", 114514);
         });
-        userDataManager.getCache(uuid).thenAccept(obj -> {
+        dataManager.getData(uuid).thenAccept(obj -> {
             JsonObject json = (JsonObject) obj.getResource();
             if (json.get("测试数据").getAsLong() == 114514) {
                 json.addProperty("测试数据", 114514000);
             }
         });
-        userDataManager.getCache(uuid).thenAccept(obj -> {
+        dataManager.getData(uuid).thenAccept(obj -> {
             JsonObject json = (JsonObject) obj.getResource();
             json.addProperty("测试数据1", 114514);
             json.addProperty("测试数据2", 114514);
