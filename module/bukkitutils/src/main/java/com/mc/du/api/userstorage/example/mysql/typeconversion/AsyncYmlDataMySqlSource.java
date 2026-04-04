@@ -7,7 +7,6 @@ import com.mc.du.api.userstorage.mysql.MySqlMetadata;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 
-import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,31 +26,27 @@ public final class AsyncYmlDataMySqlSource implements DataSource<UUID, DataConta
 
     @Override
     public Optional<DataContainer<YamlConfiguration>> loadRawData(UUID key) throws Exception {
-        byte[] rawData = mysql.getSqlData(key);
-        if (rawData == null || rawData.length == 0) return Optional.empty();
-
-        // 将数据库读取的字节数组转换为字符串
-        String yamlContent = new String(rawData, StandardCharsets.UTF_8);
+        String rawYml = mysql.getSqlData(key);
+        if (rawYml == null || rawYml.isEmpty()) {
+            return Optional.empty();
+        }
         YamlConfiguration yaml = new YamlConfiguration();
         try {
-            yaml.loadFromString(yamlContent);
+            yaml.load(rawYml);
         } catch (InvalidConfigurationException e) {
             throw new RuntimeException("Failed to parse YAML content for key: " + key, e);
         }
-
         return Optional.of(new DataContainer<>(yaml, metadata));
     }
 
     @Override
     public void saveRawData(UUID key, DataContainer<YamlConfiguration> value) throws SQLException {
         if (value == null || value.isNull()) return;
-
         value.read(yaml -> {
             try {
                 // 使用 saveToString 获取内容，再转换为字节数组存入 MySQL
                 String yamlContent = yaml.saveToString();
-                byte[] bytes = yamlContent.getBytes(StandardCharsets.UTF_8);
-                mysql.setSqlData(key, bytes);
+                mysql.setSqlData(key, yamlContent);
             } catch (SQLException e) {
                 throw new RuntimeException(e.getMessage(), e);
             }
@@ -64,22 +59,27 @@ public final class AsyncYmlDataMySqlSource implements DataSource<UUID, DataConta
         mysql.deleteSqlData(key);
     }
 
+    /**
+     * {@code 开发者: MaddyJace} 认为传回MySQL时会转为String无需高昂的深拷贝，但该类有copy的实现！
+     */
     @Override
     public DataContainer<YamlConfiguration> deepCopy(DataContainer<YamlConfiguration> value) {
+        return value;
+    }
+
+    public DataContainer<YamlConfiguration> copy(DataContainer<YamlConfiguration> value) {
         if (value == null || value.isNull()) return null;
 
         YamlConfiguration copiedYaml = value.read(originalYaml -> {
             YamlConfiguration newConfig = new YamlConfiguration();
             try {
-                // 使用字符串中转实现安全深拷贝，可以保留数据和注释
                 String yamlContent = originalYaml.saveToString();
                 newConfig.loadFromString(yamlContent);
                 return newConfig;
             } catch (InvalidConfigurationException e) {
-                throw new RuntimeException("Failed to deep copy YamlConfiguration", e);
+                throw new RuntimeException(e.getMessage(), e);
             }
         });
-
         return new DataContainer<>(copiedYaml, metadata);
     }
 

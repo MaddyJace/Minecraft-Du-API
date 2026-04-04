@@ -308,7 +308,7 @@ public final class MySqlConnectExample implements AutoCloseable, MySqlConnect {
         String sql = String.format(
                 "CREATE TABLE IF NOT EXISTS %s (" +
                         "  uuid VARCHAR(36) NOT NULL," +
-                        "  data LONGBLOB," +
+                        "  data LONGTEXT," +
                         "  PRIMARY KEY (uuid)" +
                         ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;", tableName);
         try (Connection conn = dataSource.getConnection();

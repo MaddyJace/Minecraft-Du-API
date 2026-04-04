@@ -13,6 +13,7 @@ import com.mc.du.api.userstorage.mysql.MySqlMetadata;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.Optional;
@@ -38,17 +39,13 @@ public final class AsyncYamlDataMySqlSource implements DataSource<UUID, DataCont
     }
 
     @Override
-    public Optional<DataContainer<YamlDocument>> loadRawData(UUID key) throws Exception {
-        byte[] rawData = mysql.getSqlData(key);
-        if (rawData == null || rawData.length == 0) return Optional.empty();
-
-        // 利用 ByteArrayInputStream 直接从内存流读取
-        YamlDocument doc = YamlDocument.create(
-                new ByteArrayInputStream(rawData),
-                GENERAL_SETTINGS, LOADER_SETTINGS, DUMPER_SETTINGS, UPDATER_SETTINGS
-        );
-
-        return Optional.of(new DataContainer<>(doc, metadata));
+    public Optional<DataContainer<YamlDocument>> loadRawData(UUID key) throws IOException, SQLException {
+        String rawYaml = mysql.getSqlData(key);
+        if (rawYaml == null || rawYaml.isEmpty()) return Optional.empty();
+        try (InputStream stream = new ByteArrayInputStream(rawYaml.getBytes(StandardCharsets.UTF_8))) {
+            YamlDocument document = YamlDocument.create(stream, GENERAL_SETTINGS, LOADER_SETTINGS, DUMPER_SETTINGS, UPDATER_SETTINGS);
+            return Optional.of(new DataContainer<>(document, metadata));
+        }
     }
 
     @Override
@@ -57,10 +54,8 @@ public final class AsyncYamlDataMySqlSource implements DataSource<UUID, DataCont
 
         value.read(doc -> {
             try {
-                // 使用 dump() 将结构和数据导出为字符串，然后存入数据库
                 String yamlContent = doc.dump();
-                byte[] bytes = yamlContent.getBytes(StandardCharsets.UTF_8);
-                mysql.setSqlData(key, bytes);
+                mysql.setSqlData(key, yamlContent);
             } catch (SQLException e) {
                 throw new RuntimeException("Failed to save SQL data for key: " + key, e);
             }
@@ -73,22 +68,26 @@ public final class AsyncYamlDataMySqlSource implements DataSource<UUID, DataCont
         mysql.deleteSqlData(key);
     }
 
+    /**
+     * {@code 开发者: MaddyJace} 认为传回MySQL时会转为String无需高昂的深拷贝，但该类有copy的实现！
+     */
     @Override
     public DataContainer<YamlDocument> deepCopy(DataContainer<YamlDocument> value) {
-        if (value == null || value.isNull()) return null;
+        return value;
+    }
 
+    public DataContainer<YamlDocument> copy(DataContainer<YamlDocument> value) {
+        if (value == null || value.isNull()) return null;
         YamlDocument copiedDoc = value.read(originalDoc -> {
             try {
                 String yamlContent = originalDoc.dump();
-                return YamlDocument.create(
-                        new ByteArrayInputStream(yamlContent.getBytes(StandardCharsets.UTF_8)),
+                return YamlDocument.create(new ByteArrayInputStream(yamlContent.getBytes(StandardCharsets.UTF_8)),
                         GENERAL_SETTINGS, LOADER_SETTINGS, DUMPER_SETTINGS, UPDATER_SETTINGS
                 );
             } catch (IOException e) {
                 throw new RuntimeException(e.getMessage(), e);
             }
         });
-
         return new DataContainer<>(copiedDoc, metadata);
     }
 

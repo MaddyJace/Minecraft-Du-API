@@ -9,7 +9,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.UUID;
 
-public final class MySqlRawDataSource implements MySqlDataSource<byte[]>, AutoCloseable {
+public final class MySqlRawDataSource implements MySqlDataSource<String>, AutoCloseable {
 
     private final MySqlConnect mysql;
     private final String database;
@@ -25,7 +25,7 @@ public final class MySqlRawDataSource implements MySqlDataSource<byte[]>, AutoCl
      * 保存或更新玩家数据(Upsert逻辑)
      */
     @Override
-    public void setSqlData(UUID uuid, byte[] data) throws SQLException {
+    public void setSqlData(UUID uuid, String data) throws SQLException {
         // 使用 ON DUPLICATE KEY UPDATE 确保数据存在时更新，不存在时插入
         String sql = String.format(
                 "INSERT INTO `%s` (uuid, data) VALUES (?, ?) " +
@@ -34,8 +34,8 @@ public final class MySqlRawDataSource implements MySqlDataSource<byte[]>, AutoCl
         try (Connection conn = mysql.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, uuid.toString());
-            ps.setBytes(2, data);
-            ps.setBytes(3, data);
+            ps.setString(2, data);
+            ps.setString(3, data);
             ps.executeUpdate();
         } catch (SQLException e) {
             throw new SQLException(String.format("Failed to save %s from %s.%s. " +
@@ -47,13 +47,13 @@ public final class MySqlRawDataSource implements MySqlDataSource<byte[]>, AutoCl
      * 获取玩家数据
      */
     @Override
-    public byte[] getSqlData(UUID uuid) throws SQLException {
+    public String getSqlData(UUID uuid) throws SQLException {
         String sql = String.format("SELECT data FROM `%s` WHERE uuid = ?;", tableName);
         try (Connection conn = mysql.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, uuid.toString());
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    return rs.getBytes("data");
+                    return rs.getString("data");
                 }
                 return null;
             }

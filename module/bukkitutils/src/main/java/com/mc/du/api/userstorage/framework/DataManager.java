@@ -117,9 +117,8 @@ public final class DataManager<K, V> implements AutoCloseable {
      */
     @Override
     public void close() throws Exception {
-        autoSave.close();
+        if (autoSave != null) autoSave.close();
         saveAllData(true);
-
         if (safelyCloseThread) {
             ioExecutor.shutdown();
             try {

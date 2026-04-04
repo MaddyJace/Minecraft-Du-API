@@ -18,14 +18,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-
 public class AsyncJsonDataLocalSource implements DataSource<UUID, DataContainer<JsonObject>> {
 
     private final LocalRawDataSource localRawDataSource;
     private final LocalMetadata localMetadata;
     public boolean recursiveSearch;
-    private final Gson gson = new Gson();
 
+    private static Gson gson;
     /**
      * {@code 缓存} 反射调用 JsonObject 的 deepCopy 方法
      */
@@ -36,6 +35,7 @@ public class AsyncJsonDataLocalSource implements DataSource<UUID, DataContainer<
             method = JsonObject.class.getDeclaredMethod("deepCopy");
             method.setAccessible(true);
         } catch (NoSuchMethodException e) {
+            gson = new Gson();
             LoggerFactory.getLogger(AsyncJsonDataLocalSource.class).warn("Gson JsonObject.deepCopy() not found, using fallback.");
         }
         GSON_DEEP_COPY_METHOD = method;
